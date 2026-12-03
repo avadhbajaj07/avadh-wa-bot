@@ -83,6 +83,8 @@ interface BroadcastPayload {
    * falls back to the template's stored URL only when this is empty.
    */
   headerMediaUrl?: string;
+  /** Dynamic URL button suffixes keyed by button index. */
+  buttonParams?: Record<number, string>;
   /** ISO datetime string when the broadcast is scheduled to be sent. */
   scheduledAt?: string;
 }
@@ -804,8 +806,22 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
         headerType === 'video' ||
         headerType === 'document';
       const headerMediaUrl = payload.headerMediaUrl?.trim();
+      const cleanedButtonParams = payload.buttonParams
+        ? Object.fromEntries(
+            Object.entries(payload.buttonParams)
+              .map(([k, v]) => [Number(k), v.trim()] as const)
+              .filter(([, v]) => v.length > 0)
+          )
+        : undefined;
+      const hasButtonParams =
+        cleanedButtonParams && Object.keys(cleanedButtonParams).length > 0;
       const messageParams =
-        isMediaHeader && headerMediaUrl ? { headerMediaUrl } : undefined;
+        (isMediaHeader && headerMediaUrl) || hasButtonParams
+          ? {
+              ...(isMediaHeader && headerMediaUrl ? { headerMediaUrl } : {}),
+              ...(hasButtonParams ? { buttonParams: cleanedButtonParams } : {}),
+            }
+          : undefined;
 
       for (let i = 0; i < recipients.length; i += SEND_BATCH_SIZE) {
         const batch = recipients.slice(i, i + SEND_BATCH_SIZE);

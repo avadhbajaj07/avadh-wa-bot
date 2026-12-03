@@ -26,7 +26,9 @@ import {
   Trash2,
   ExternalLink,
   Sparkles,
+  Link2,
 } from 'lucide-react';
+import { extractVariableIndices } from '@/lib/whatsapp/template-validators';
 import { toast } from 'sonner';
 import {
   uploadAccountMedia,
@@ -49,6 +51,9 @@ interface Step3Props {
   /** Media URL for an IMAGE/VIDEO/DOCUMENT header, when the template has one. */
   headerMediaUrl: string;
   onHeaderMediaUrlChange: (url: string) => void;
+  /** Dynamic URL button suffixes keyed by button index. */
+  buttonParams?: Record<number, string>;
+  onButtonParamsChange?: (params: Record<number, string>) => void;
   onNext: () => void;
   onBack: () => void;
 }
@@ -67,6 +72,23 @@ function isValidHttpUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Normalizes a Meta dynamic button URL template (handles URL-encoded
+ * `{{1}}` artifacts like `%7B%7B1%7D%7D{{1}}`) and returns the clean
+ * display template + static prefix before `{{1}}`.
+ */
+function parseDynamicButtonUrl(rawUrl: string): {
+  displayTemplate: string;
+  staticPrefix: string;
+} {
+  const cleaned = rawUrl.replace(/(%7B%7B1%7D%7D)+\{\{1\}\}/gi, '{{1}}');
+  const idx = cleaned.indexOf('{{1}}');
+  return {
+    displayTemplate: cleaned,
+    staticPrefix: idx >= 0 ? cleaned.slice(0, idx) : '',
+  };
 }
 
 const contactFields = [
@@ -95,6 +117,8 @@ export function Step3Personalize({
   onUpdate,
   headerMediaUrl,
   onHeaderMediaUrlChange,
+  buttonParams = {},
+  onButtonParamsChange,
   onNext,
   onBack,
 }: Step3Props) {
@@ -367,6 +391,37 @@ export function Step3Personalize({
     if (!isValidHttpUrl(value)) return 'invalid';
     return null;
   }, [mediaHeaderType, headerMediaUrl]);
+
+  const urlButtonSlots = useMemo(() => {
+    const slots: {
+      index: number;
+      text: string;
+      url: string;
+      displayTemplate: string;
+      staticPrefix: string;
+      example?: string;
+    }[] = [];
+    (template.buttons ?? []).forEach((b, i) => {
+      if (b.type === 'URL' && extractVariableIndices(b.url || '').length > 0) {
+        const { displayTemplate, staticPrefix } = parseDynamicButtonUrl(b.url || '');
+        slots.push({
+          index: i,
+          text: b.text,
+          url: b.url,
+          displayTemplate,
+          staticPrefix,
+          example: b.example,
+        });
+      }
+    });
+    return slots;
+  }, [template.buttons]);
+
+  const missingButtonParams = useMemo(() => {
+    return urlButtonSlots.filter(
+      (slot) => !(buttonParams[slot.index] ?? '').trim()
+    );
+  }, [urlButtonSlots, buttonParams]);
 
   /**
    * A placeholder is "unmapped" if the user hasn't picked either a
@@ -641,7 +696,74 @@ export function Step3Personalize({
         </div>
       )}
 
-      {placeholders.length === 0 && !mediaHeaderType ? (
+      {urlButtonSlots.length > 0 && (
+        <div className="space-y-3">
+          {urlButtonSlots.map((slot) => {
+            const currentVal = buttonParams[slot.index] ?? '';
+            const previewUrl = slot.displayTemplate.replace(
+              /\{\{1\}\}/g,
+              currentVal.trim() || '{{1}}'
+            );
+            const exampleSuffix =
+              slot.example &&
+              slot.staticPrefix &&
+              slot.example.startsWith(slot.staticPrefix)
+                ? slot.example.slice(slot.staticPrefix.length)
+                : slot.example || 'fynov';
+
+            return (
+              <div
+                key={slot.index}
+                className="rounded-xl border border-border bg-card/50 p-4 space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Link2 className="h-4 w-4 text-primary" />
+                    <p className="text-sm font-medium text-foreground">
+                      Dynamic Link Button: &ldquo;{slot.text}&rdquo;
+                    </p>
+                    <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-mono font-medium text-primary">
+                      {'{{1}}'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-0 rounded-md border border-border bg-muted overflow-hidden">
+                  {slot.staticPrefix && (
+                    <span className="px-3 py-2 text-xs font-mono text-muted-foreground bg-muted/80 border-r border-border select-all shrink-0">
+                      {slot.staticPrefix}
+                    </span>
+                  )}
+                  <Input
+                    value={currentVal}
+                    onChange={(e) => {
+                      let nextVal = e.target.value;
+                      // If user pastes the full URL (e.g. https://rzp.io/rzp/fynov),
+                      // automatically strip the static prefix so Meta receives only the suffix.
+                      if (slot.staticPrefix && nextVal.startsWith(slot.staticPrefix)) {
+                        nextVal = nextVal.slice(slot.staticPrefix.length);
+                      }
+                      onButtonParamsChange?.({
+                        ...buttonParams,
+                        [slot.index]: nextVal,
+                      });
+                    }}
+                    placeholder={`e.g. ${exampleSuffix}`}
+                    className="border-0 bg-transparent text-foreground placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0 text-sm"
+                  />
+                </div>
+
+                <p className="text-xs text-muted-foreground break-all">
+                  Final Button URL:{' '}
+                  <span className="font-mono text-foreground">{previewUrl}</span>
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {placeholders.length === 0 && !mediaHeaderType && urlButtonSlots.length === 0 ? (
         <div className="rounded-xl border border-border bg-card/50 p-6 text-center">
           <p className="text-sm text-muted-foreground">
             {t('personalize.noPreview')}
@@ -811,6 +933,15 @@ export function Step3Personalize({
         </div>
       )}
 
+      {missingButtonParams.length > 0 && (
+        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+          Please enter the dynamic link value for:{' '}
+          <span className="font-semibold">
+            {missingButtonParams.map((s) => `"${s.text}"`).join(', ')}
+          </span>
+        </div>
+      )}
+
       <div className="flex items-center justify-between border-t border-border pt-4">
         <Button
           variant="outline"
@@ -822,7 +953,11 @@ export function Step3Personalize({
         </Button>
         <Button
           onClick={onNext}
-          disabled={unmappedKeys.length > 0 || headerMediaError !== null}
+          disabled={
+            unmappedKeys.length > 0 ||
+            headerMediaError !== null ||
+            missingButtonParams.length > 0
+          }
           className="bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
           {t('next')}

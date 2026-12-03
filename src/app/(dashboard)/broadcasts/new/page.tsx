@@ -34,6 +34,7 @@ export default function NewBroadcastPage() {
     Record<string, { type: 'static' | 'field' | 'custom_field' | 'csv_column'; value: string }>
   >({});
   const [headerMediaUrl, setHeaderMediaUrl] = useState('');
+  const [buttonParams, setButtonParams] = useState<Record<number, string>>({});
   const [name, setName] = useState('');
   const [scheduledAt, setScheduledAt] = useState<string | null>(null);
 
@@ -75,6 +76,7 @@ export default function NewBroadcastPage() {
         },
         variables,
         headerMediaUrl,
+        buttonParams,
         scheduledAt: scheduledAt || undefined,
       });
       router.push(`/broadcasts/${broadcastId}`);
@@ -227,6 +229,8 @@ export default function NewBroadcastPage() {
               onUpdate={setVariables}
               headerMediaUrl={headerMediaUrl}
               onHeaderMediaUrlChange={setHeaderMediaUrl}
+              buttonParams={buttonParams}
+              onButtonParamsChange={setButtonParams}
               onNext={() => setCurrentStep(3)}
               onBack={() => setCurrentStep(1)}
             />
@@ -240,6 +244,7 @@ export default function NewBroadcastPage() {
               onAudienceChange={setAudience}
               variables={variables}
               headerMediaUrl={headerMediaUrl}
+              buttonParams={buttonParams}
               scheduledAt={scheduledAt}
               onScheduleChange={setScheduledAt}
               onSend={handleSend}

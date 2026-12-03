@@ -45,6 +45,7 @@ interface Step4Props {
   onAudienceChange?: (audience: AudienceConfig) => void;
   variables?: Record<string, { type: 'static' | 'field' | 'custom_field' | 'csv_column'; value: string }>;
   headerMediaUrl?: string;
+  buttonParams?: Record<number, string>;
   scheduledAt?: string | null;
   onScheduleChange?: (date: string | null) => void;
   onSend: () => void;
@@ -62,6 +63,7 @@ export function Step4ScheduleSend({
   onAudienceChange,
   variables,
   headerMediaUrl,
+  buttonParams,
   scheduledAt,
   onScheduleChange,
   onSend,
@@ -124,6 +126,7 @@ export function Step4ScheduleSend({
           template_language: template.language || 'en_US',
           params,
           header_media_url: headerMediaUrl || undefined,
+          button_params: buttonParams && Object.keys(buttonParams).length > 0 ? buttonParams : undefined,
         }),
       });
 

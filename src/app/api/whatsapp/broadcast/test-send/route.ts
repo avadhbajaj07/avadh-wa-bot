@@ -27,6 +27,7 @@ export async function POST(request: Request) {
       template_language,
       params,
       header_media_url,
+      button_params,
     } = body;
 
     if (!phone || !phone.trim()) {
@@ -73,9 +74,17 @@ export async function POST(request: Request) {
 
     const templateRow = resolvedTemplate.row;
 
-    const messageParams = header_media_url
-      ? { headerMediaUrl: header_media_url.trim() }
-      : undefined;
+    const hasButtonParams =
+      button_params &&
+      typeof button_params === 'object' &&
+      Object.keys(button_params).length > 0;
+    const messageParams =
+      header_media_url || hasButtonParams
+        ? {
+            ...(header_media_url ? { headerMediaUrl: header_media_url.trim() } : {}),
+            ...(hasButtonParams ? { buttonParams: button_params } : {}),
+          }
+        : undefined;
 
     const variants = phoneVariants(sanitized);
     let sentMessageId: string | null = null;
