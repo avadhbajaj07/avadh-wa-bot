@@ -73,6 +73,8 @@ export default function NewBroadcastPage() {
           csvColumns: audience.csvColumns,
           applyTagIds: audience.applyTagIds,
           excludeTagIds: audience.excludeTagIds,
+          excludeExistingContacts: audience.excludeExistingContacts,
+          excludePreviouslyMessaged: audience.excludePreviouslyMessaged,
         },
         variables,
         headerMediaUrl,
